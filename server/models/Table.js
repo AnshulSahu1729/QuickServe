@@ -1,0 +1,42 @@
+import crypto from 'node:crypto'
+import mongoose from 'mongoose'
+
+const tableSchema = new mongoose.Schema(
+  {
+    tableNumber: {
+      type: Number,
+      required: true,
+      unique: true,
+      min: 1,
+    },
+    qrToken: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      default: () => `tbl_${crypto.randomBytes(6).toString('hex')}`,
+      validate: {
+        validator: (value) => typeof value === 'string' && value.length >= 6 && !/^\d+$/.test(value),
+        message: 'qrToken must be a random non-numeric string (e.g. tbl_8f7a92)',
+      },
+    },
+    capacity: {
+      type: Number,
+      required: true,
+      min: 1,
+      default: 4,
+    },
+    status: {
+      type: String,
+      enum: ['available', 'occupied'],
+      default: 'available',
+    },
+  },
+  {
+    timestamps: true,
+  },
+)
+
+const Table = mongoose.model('Table', tableSchema)
+
+export default Table
