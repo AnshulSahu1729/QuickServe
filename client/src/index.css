@@ -1,2 +1,347 @@
 @import "tailwindcss";
 
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Theme-reactive luxury tokens mapped to CSS custom properties */
+  --color-outer: var(--qs-outer);
+  --color-bg: var(--qs-bg);
+  --color-surface: var(--qs-surface);
+  --color-surface-alt: var(--qs-surface-alt);
+  --color-surface-soft: var(--qs-surface-soft);
+  --color-ink: var(--qs-ink);
+  --color-ink-secondary: var(--qs-ink-secondary);
+  --color-ink-muted: var(--qs-ink-muted);
+  --color-gold: var(--qs-gold);
+  --color-gold-accent: var(--qs-gold-accent);
+  --color-gold-soft: var(--qs-gold-soft);
+  --color-gold-btn: var(--qs-gold-btn);
+  --color-gold-btn-hover: var(--qs-gold-btn-hover);
+  --color-gold-btn-ink: var(--qs-gold-btn-ink);
+  --color-line: var(--qs-line);
+  --color-line-strong: var(--qs-line-strong);
+  --color-checkout-bg: var(--qs-checkout-bg);
+  --color-checkout-ink: var(--qs-checkout-ink);
+  --color-checkout-muted: var(--qs-checkout-muted);
+  --color-checkout-pill: var(--qs-checkout-pill);
+  --color-checkout-pill-ink: var(--qs-checkout-pill-ink);
+  --color-ready-bg: var(--qs-ready-bg);
+  --color-ready-border: var(--qs-ready-border);
+  --color-ready-ink: var(--qs-ready-ink);
+  --color-ready-text: var(--qs-ready-text);
+  --color-veg: var(--qs-veg);
+  --color-nonveg: var(--qs-nonveg);
+}
+
+/* Luxury LIGHT Theme (Default — warm ivory parchment & burnished gold) */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --qs-outer: #ece4d6;
+  --qs-bg: #faf7f1;
+  --qs-surface: #ffffff;
+  --qs-surface-alt: #f3ece0;
+  --qs-surface-soft: #f6f1e7;
+  --qs-ink: #1f1912;
+  --qs-ink-secondary: #4e4234;
+  --qs-ink-muted: #6c5e4d;
+  --qs-gold: #8c6622;
+  --qs-gold-accent: #7a571a;
+  --qs-gold-soft: rgba(140, 102, 34, 0.1);
+  --qs-gold-btn: #8c6622;
+  --qs-gold-btn-hover: #73531a;
+  --qs-gold-btn-ink: #fdfaf4;
+  --qs-line: rgba(140, 102, 34, 0.22);
+  --qs-line-strong: rgba(140, 102, 34, 0.48);
+  --qs-hero-top: #f1e8d8;
+  --qs-hero-glow: rgba(182, 138, 56, 0.2);
+  --qs-backdrop: rgba(31, 25, 18, 0.48);
+  --qs-shadow: 0 10px 30px -14px rgba(60, 44, 20, 0.16);
+  --qs-dialog-shadow: 0 24px 60px -16px rgba(31, 25, 18, 0.28);
+  --qs-header-blur: rgba(250, 247, 241, 0.94);
+  --qs-checkout-bg: #1f1912;
+  --qs-checkout-ink: #faf7f1;
+  --qs-checkout-muted: #d6c5a3;
+  --qs-checkout-pill: #d4af6a;
+  --qs-checkout-pill-ink: #1a150f;
+  --qs-ready-bg: linear-gradient(180deg, #edf6f0 0%, #f6faf7 100%);
+  --qs-ready-border: rgba(27, 107, 70, 0.35);
+  --qs-ready-ink: #1b6b46;
+  --qs-ready-text: #164f35;
+  --qs-veg: #1b7a4e;
+  --qs-nonveg: #a62c3c;
+  --qs-card-bg: linear-gradient(180deg, #ffffff 0%, #f6f0e4 100%);
+  --qs-error-bg: #fdf1f2;
+  --qs-error-border: rgba(166, 44, 60, 0.35);
+  --qs-error-ink: #7d1d2a;
+}
+
+/* Luxury DARK Theme (Opt-in — deep obsidian & champagne gold) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --qs-outer: #070605;
+  --qs-bg: #0b0a08;
+  --qs-surface: #14110d;
+  --qs-surface-alt: #1d1811;
+  --qs-surface-soft: #100d0a;
+  --qs-ink: #f7f2e7;
+  --qs-ink-secondary: #c9bea9;
+  --qs-ink-muted: #9a8f7b;
+  --qs-gold: #d4af6a;
+  --qs-gold-accent: #e8cf97;
+  --qs-gold-soft: rgba(212, 175, 106, 0.12);
+  --qs-gold-btn: #d4af6a;
+  --qs-gold-btn-hover: #e8cf97;
+  --qs-gold-btn-ink: #0b0a08;
+  --qs-line: rgba(212, 175, 106, 0.2);
+  --qs-line-strong: rgba(212, 175, 106, 0.45);
+  --qs-hero-top: #17130d;
+  --qs-hero-glow: rgba(212, 175, 106, 0.16);
+  --qs-backdrop: rgba(6, 5, 4, 0.78);
+  --qs-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.65);
+  --qs-dialog-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.8);
+  --qs-header-blur: rgba(11, 10, 8, 0.94);
+  --qs-checkout-bg: linear-gradient(90deg, #c8a158 0%, #dfc080 50%, #c8a158 100%);
+  --qs-checkout-ink: #0b0a08;
+  --qs-checkout-muted: rgba(11, 10, 8, 0.76);
+  --qs-checkout-pill: #0b0a08;
+  --qs-checkout-pill-ink: #e8cf97;
+  --qs-ready-bg: linear-gradient(180deg, #132018 0%, #0e1310 100%);
+  --qs-ready-border: rgba(52, 211, 153, 0.35);
+  --qs-ready-ink: #6ee7b7;
+  --qs-ready-text: #a7f3d0;
+  --qs-veg: #34d399;
+  --qs-nonveg: #fb7185;
+  --qs-card-bg: linear-gradient(180deg, #1c1710 0%, #120f0b 100%);
+  --qs-error-bg: rgba(76, 5, 25, 0.45);
+  --qs-error-border: rgba(251, 113, 133, 0.4);
+  --qs-error-ink: #ffe4e6;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    background-color: var(--qs-outer);
+    color: var(--qs-ink);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--qs-outer);
+    color: var(--qs-ink);
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Native modal <dialog> scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+  box-shadow: var(--qs-dialog-shadow);
+}
+
+dialog::backdrop {
+  background: var(--qs-backdrop);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Hide scrollbars cleanly for horizontal category tabs */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Theme-aware luxury utilities */
+.luxury-hero-glow {
+  background-image:
+    radial-gradient(ellipse 85% 60% at 50% 0%, var(--qs-hero-glow), transparent 72%),
+    linear-gradient(180deg, var(--qs-hero-top) 0%, var(--qs-bg) 100%);
+}
+
+.luxury-card-gradient {
+  background: var(--qs-card-bg);
+}
+
+.luxury-ready-card {
+  background: var(--qs-ready-bg);
+  border-color: var(--qs-ready-border);
+}
+
+.luxury-checkout-bar {
+  background: var(--qs-checkout-bg);
+  color: var(--qs-checkout-ink);
+}
+
+.luxury-header-blur {
+  background-color: var(--qs-header-blur);
+}
+
+.luxury-shadow {
+  box-shadow: var(--qs-shadow);
+}
+
+.luxury-error-banner {
+  background-color: var(--qs-error-bg);
+  border-color: var(--qs-error-border);
+  color: var(--qs-error-ink);
+}
+
+/* Subtle animations */
+@keyframes soft-pulse {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.animate-soft-pulse {
+  animation: soft-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up {
+  animation: slide-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  body {
+    transition: none;
+  }
+  .animate-soft-pulse,
+  .animate-slide-up {
+    animation: none;
+  }
+}
+
+/* =========================================================
+   Native <dialog> Swipeable Sliding Category Drawer
+   ========================================================= */
+.qs-drawer {
+  --drawer-width: min(21rem, 84dvw, calc(100dvw - 28px));
+  --drawer-top: 68px;
+  --drawer-backdrop: 0;
+
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+  color: var(--qs-ink);
+}
+
+.qs-drawer::backdrop {
+  background: var(--qs-backdrop);
+  backdrop-filter: blur(4px);
+  opacity: var(--drawer-backdrop);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.qs-drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  align-items: end;
+  padding-top: var(--drawer-top);
+  height: 100svh;
+  box-sizing: border-box;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.qs-drawer-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .qs-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.qs-drawer-scroller::after {
+  content: "";
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+
+.qs-drawer-sheet {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: calc(100svh - var(--drawer-top));
+  max-height: calc(100svh - var(--drawer-top));
+  background: var(--qs-bg);
+  color: var(--qs-ink);
+  border-top: 1px solid var(--qs-line-strong);
+  border-right: 1px solid var(--qs-line-strong);
+  border-top-right-radius: 1.5rem;
+  box-shadow: var(--qs-dialog-shadow);
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scrollbar-width: thin;
+}
+
+@supports (animation-timeline: scroll()) {
+  .qs-drawer {
+    timeline-scope: --qs-drawer-fade;
+    animation: qs-fade-drawer-backdrop linear both;
+    animation-timeline: --qs-drawer-fade;
+  }
+
+  .qs-drawer-scroller {
+    scroll-timeline: --qs-drawer-fade x;
+  }
+
+  @property --drawer-backdrop {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @keyframes qs-fade-drawer-backdrop {
+    0% {
+      --drawer-backdrop: 1;
+    }
+    100% {
+      --drawer-backdrop: 0;
+    }
+  }
+}
+
