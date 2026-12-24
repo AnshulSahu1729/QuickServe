@@ -171,57 +171,76 @@ export default function TablesPage() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((table) => {
             const meta = getTableStatusMeta(table.status)
+            const accentBar = {
+              available: 'bg-veg',
+              occupied: 'bg-gold-btn',
+              reserved: 'bg-sky-500',
+              cleaning: 'bg-amber-500',
+            }[table.status] || 'bg-gold-btn'
             return (
-              <Card key={table._id} className="p-5 flex flex-col gap-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
+              <Card
+                key={table._id}
+                className="relative overflow-hidden p-5 sm:p-6 flex flex-col gap-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong"
+              >
+                {/* Subtle status accent strip */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 top-0 h-1 ${accentBar}`}
+                />
+
+                <div className="flex items-start justify-between gap-2 pt-0.5">
+                  <div className="min-w-0">
                     <h3 className="font-display text-3xl font-semibold text-ink leading-none">
                       Table {table.tableNumber}
                     </h3>
-                    <p className="text-xs text-ink-muted mt-1.5">
+                    <p className="text-xs text-ink-muted mt-1.5 truncate">
                       {table.floor || 'Ground Floor'} · {table.section || 'Main Dining'}
                     </p>
                   </div>
                   <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-ink-secondary bg-surface-soft rounded-xl px-3 py-2 border border-line">
-                  <span className="inline-flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary bg-surface-soft rounded-xl px-3.5 py-2.5 border border-line">
+                  <span className="inline-flex items-center gap-1.5 font-medium shrink-0">
                     <Users className="h-3.5 w-3.5 text-gold" />
                     {table.capacity} seats
                   </span>
-                  <code className="text-[0.68rem] text-gold-accent">{table.qrToken}</code>
+                  <code className="font-mono text-[0.68rem] text-gold-accent truncate">
+                    {table.qrToken}
+                  </code>
                 </div>
 
-                <select
-                  aria-label={`Status for Table ${table.tableNumber}`}
-                  value={table.status}
-                  onChange={(e) => handleStatusChange(table, e.target.value)}
-                  className={inputClass}
-                >
-                  {TABLE_STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.key} value={opt.key}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="mt-auto space-y-3">
+                  <select
+                    aria-label={`Status for Table ${table.tableNumber}`}
+                    value={table.status}
+                    onChange={(e) => handleStatusChange(table, e.target.value)}
+                    className={`${inputClass} cursor-pointer font-medium`}
+                  >
+                    {TABLE_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.key} value={opt.key}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
 
-                <div className="flex items-center gap-1.5 pt-1">
-                  <Link to="/admin/qr-codes" className="flex-1">
-                    <Button variant="secondary" size="sm" className="w-full">
-                      <QrCode className="h-3.5 w-3.5" />
-                      QR
+                  <div className="flex items-center gap-2">
+                    <Link to="/admin/qr-codes" className="flex-1">
+                      <Button variant="secondary" size="sm" className="w-full">
+                        <QrCode className="h-3.5 w-3.5" />
+                        View QR
+                      </Button>
+                    </Link>
+                    <Button variant="secondary" size="sm" onClick={() => openEdit(table)} title="Edit table">
+                      <Pencil className="h-3.5 w-3.5" />
                     </Button>
-                  </Link>
-                  <Button variant="secondary" size="sm" onClick={() => openEdit(table)}>
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button variant="danger" size="sm" onClick={() => setDeleteTarget(table)}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                    <Button variant="danger" size="sm" onClick={() => setDeleteTarget(table)} title="Delete table">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
               </Card>
             )
