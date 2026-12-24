@@ -9,12 +9,16 @@ dotenv.config()
 const randomToken = () => `tbl_${crypto.randomBytes(6).toString('hex')}`
 
 const TABLES_SEED = [
-  { tableNumber: 1, capacity: 2, status: 'available' },
-  { tableNumber: 2, capacity: 4, status: 'available' },
-  { tableNumber: 3, capacity: 4, status: 'available' },
-  { tableNumber: 4, capacity: 6, status: 'available' },
+  { tableNumber: 1, qrToken: 'tbl_ec98a4857d4d', capacity: 2, status: 'available', floor: 'Ground Floor', section: 'Main Dining' },
+  { tableNumber: 2, qrToken: 'tbl_a7e80d2c2c06', capacity: 4, status: 'occupied', floor: 'Ground Floor', section: 'Main Dining' },
+  { tableNumber: 3, qrToken: 'tbl_c6916d2e3283', capacity: 4, status: 'occupied', floor: 'Ground Floor', section: 'Window Side' },
+  { tableNumber: 4, qrToken: 'tbl_e6d2fd12b9c2', capacity: 6, status: 'reserved', floor: 'First Floor', section: 'Family Lounge' },
   // Matches client/src/data/mockData.js and App.jsx placeholder link
-  { tableNumber: 5, qrToken: 'tbl_8f7a92', capacity: 4, status: 'available' },
+  { tableNumber: 5, qrToken: 'tbl_8f7a92', capacity: 4, status: 'occupied', floor: 'Ground Floor', section: 'Main Dining' },
+  { tableNumber: 6, qrToken: 'tbl_4b2c91a8d3e1', capacity: 2, status: 'available', floor: 'First Floor', section: 'Terrace' },
+  { tableNumber: 7, qrToken: 'tbl_9d3f71c4a2b8', capacity: 8, status: 'cleaning', floor: 'First Floor', section: 'Private Dining' },
+  { tableNumber: 8, qrToken: 'tbl_6e1a58b2f0c4', capacity: 4, status: 'available', floor: 'First Floor', section: 'Terrace' },
+  { tableNumber: 9, qrToken: 'tbl_7c5d29a1e8f3', capacity: 4, status: 'available', floor: 'Ground Floor', section: 'Window Side' },
 ]
 
 // All 17 menu categories
@@ -588,7 +592,12 @@ async function seed() {
       const doc = await Table.findOneAndUpdate(
         { tableNumber: table.tableNumber },
         {
-          $set: { capacity: table.capacity, status: table.status },
+          $set: {
+            capacity: table.capacity,
+            status: table.status,
+            floor: table.floor,
+            section: table.section,
+          },
           $setOnInsert: { qrToken: table.qrToken ?? randomToken() },
         },
         { upsert: true, returnDocument: 'after', runValidators: true },

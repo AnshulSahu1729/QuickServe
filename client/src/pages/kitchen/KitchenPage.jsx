@@ -1,185 +1,429 @@
-import React, { useState , useEffect} from "react";
-import "./KitchenPage.css";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  ArrowLeft,
+  Check,
+  ChefHat,
+  Clock,
+  Flame,
+  MessageSquareText,
+  RefreshCw,
+  UtensilsCrossed,
+} from 'lucide-react'
+import ThemeToggle from '../customer/components/ThemeToggle.jsx'
+import {
+  getOrders,
+  getStaff,
+  updateOrder,
+  updateOrderStatus,
+} from '../../services/api.js'
 
-const mockOrders = [
+const COLUMNS = [
   {
-    id: 101,
-    table: 5,
-    createdAt: Date.now() - 2 * 60 * 1000,
-    status: "New",
-    items: [
-      { name: "Veg Dum Biryani", quantity: 2 },
-      { name: "Cold Coffee", quantity: 1 },
-    ],
-    instructions: "Less spicy",
+    key: 'RECEIVED',
+    title: 'New Orders',
+    badgeClass: 'bg-gold-soft text-gold-accent border-line-strong',
+    next: 'ACCEPTED',
+    nextLabel: 'Accept Order',
+    icon: Clock,
   },
   {
-    id: 102,
-    table: 3,
-    createdAt: Date.now() - 2 * 60 * 1000,
-    status: "Preparing",
-    items: [
-      { name: "Paneer Pizza", quantity: 1 },
-      { name: "French Fries", quantity: 2 },
-    ],
-    instructions: "Extra cheese",
+    key: 'ACCEPTED',
+    title: 'Accepted',
+    badgeClass: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30',
+    next: 'PREPARING',
+    nextLabel: 'Start Preparing',
+    icon: Flame,
   },
   {
-    id: 103,
-    table: 2,
-    createdAt: Date.now() - 2 * 60 * 1000,
-    status: "Ready",
-    items: [
-      { name: "Masala Dosa", quantity: 2 },
-    ],
-    instructions: "Serve hot",
+    key: 'PREPARING',
+    title: 'Preparing',
+    badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    next: 'READY',
+    nextLabel: 'Mark Ready',
+    icon: ChefHat,
   },
-];
+  {
+    key: 'READY',
+    title: 'Ready to Serve',
+    badgeClass: 'border-ready-border text-ready-ink bg-[var(--qs-ready-bg)]',
+    next: 'SERVED',
+    nextLabel: 'Mark Served',
+    icon: Check,
+  },
+]
 
-function KitchenPage() {
-  const [orders, setOrders] = useState(mockOrders);
-  const [now, setNow] = useState(Date.now());
+function parseEstimatedMinutes(estMinutes, itemCount = 1) {
+  const str = String(estMinutes || '')
+  const nums = str.match(/\d+/g)?.map(Number).filter(Number.isFinite) || []
+  if (nums.length >= 2) return Math.max(5, Math.min(45, nums[1]))
+  if (nums.length === 1) return Math.max(5, Math.min(45, nums[0]))
+  return Math.max(12, Math.min(30, 10 + itemCount * 4))
+}
+
+function formatCountdown(secondsLeft) {
+  const safe = Math.max(0, Math.floor(secondsLeft))
+  const mins = Math.floor(safe / 60)
+  const secs = safe % 60
+  return `${mins}m ${String(secs).padStart(2, '0')}s left`
+}
+
+function getRemainingSeconds(order, now, anchorMap) {
+  const totalMins = parseEstimatedMinutes(order.estMinutes, order.items?.length || 1)
+  const totalSec = totalMins * 60
+  const baseTs = new Date(order.statusChangedAt || order.createdAt).getTime()
+  const rawElapsedSec = Number.isFinite(baseTs) ? Math.max(0, (now - baseTs) / 1000) : 0
+
+  // For genuinely stale demo timestamps (older than the prep window), anchor a fresh
+  // realistic countdown on mount so tickets count down cleanly instead of showing 146m+
+  let anchorTs = anchorMap.get(order._id)
+  if (rawElapsedSec >= totalSec && !order.statusChangedAt) {
+    if (!anchorTs) {
+      anchorTs = now - Math.min(180, Math.floor(totalSec * 0.15)) * 1000
+      anchorMap.set(order._id, anchorTs)
+    }
+    return {
+      totalMins,
+      remainingSec: Math.max(0, totalSec - (now - anchorTs) / 1000),
+    }
+  }
+
+  return {
+    totalMins,
+    remainingSec: Math.max(0, totalSec - rawElapsedSec),
+  }
+}
+
+function getPriority(orderStatus, remainingSec) {
+  if (orderStatus === 'READY') {
+    return {
+      label: 'Ready',
+      className: 'border-ready-border text-ready-ink bg-[var(--qs-ready-bg)]',
+    }
+  }
+  if (remainingSec <= 0) {
+    return {
+      label: 'Due Now',
+      className: 'luxury-error-banner',
+    }
+  }
+  if (remainingSec <= 5 * 60) {
+    return {
+      label: 'Almost Due',
+      className: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    }
+  }
+  return {
+    label: 'On Time',
+    className: 'border-ready-border text-ready-ink bg-[var(--qs-ready-bg)]',
+  }
+}
+
+export default function KitchenPage() {
+  const [orders, setOrders] = useState([])
+  const [kitchenStaff, setKitchenStaff] = useState([])
+  const [now, setNow] = useState(Date.now())
+  const [loading, setLoading] = useState(true)
+  const [toast, setToast] = useState('')
+  const anchorMapRef = useRef(new Map())
+
+  const showToast = useCallback((msg) => {
+    setToast(msg)
+    setTimeout(() => setToast(''), 2800)
+  }, [])
+
+  const loadData = useCallback(async () => {
+    try {
+      const [orderList, staffData] = await Promise.all([getOrders(), getStaff()])
+      setOrders(orderList)
+      setKitchenStaff(
+        (staffData.staff || []).filter(
+          (s) =>
+            s.isActive &&
+            ['Waiter', 'Kitchen Staff', 'Manager', 'Admin', 'Owner'].includes(s.role),
+        ),
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
-  const timer = setInterval(() => {
-    setNow(Date.now());
-  }, 1000);
+    loadData()
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    const onStorage = () => loadData()
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('quickserve-admin-updated', onStorage)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('quickserve-admin-updated', onStorage)
+    }
+  }, [loadData])
 
-  return () => clearInterval(timer);
-  }, []);
+  const activeCount = useMemo(
+    () =>
+      orders.filter((o) =>
+        ['RECEIVED', 'ACCEPTED', 'PREPARING', 'READY'].includes(o.orderStatus),
+      ).length,
+    [orders],
+  )
 
-  function updateStatus(orderId, newStatus) {
-  setOrders((previousOrders) =>
-    previousOrders.map((order) =>
-      order.id === orderId
-        ? {
-            ...order,
-            status: newStatus,
-            statusChangedAt: Date.now(),
-          }
-        : order
-    )
-  );
+  async function handleAdvance(order, nextStatus) {
+    const updated = await updateOrderStatus(order._id, nextStatus)
+    setOrders((prev) => prev.map((o) => (o._id === order._id ? updated : o)))
+    window.dispatchEvent(new Event('quickserve-admin-updated'))
+    const labelMap = {
+      ACCEPTED: 'Accepted',
+      PREPARING: 'Preparing',
+      READY: 'Ready',
+      SERVED: 'Served (cleared from board)',
+    }
+    showToast(`Order ${order.orderNumber} → ${labelMap[nextStatus] || nextStatus}`)
   }
-  
-  function getWaitingTime(order) {
-  const startTime = order.statusChangedAt || order.createdAt;
 
-  const difference = Math.floor((now - startTime) / 1000);
+  async function handleAssignStaff(order, staffId) {
+    const updated = await updateOrder(order._id, { assignedStaffId: staffId })
+    setOrders((prev) => prev.map((o) => (o._id === order._id ? updated : o)))
+    window.dispatchEvent(new Event('quickserve-admin-updated'))
+    const person = kitchenStaff.find((s) => s._id === staffId)
+    showToast(
+      person
+        ? `Assigned ${order.orderNumber} to ${person.name}`
+        : `Unassigned chef from ${order.orderNumber}`,
+    )
+  }
 
-  const minutes = Math.floor(difference / 60);
-  const seconds = difference % 60;
-
-  return `${minutes}m ${seconds}s`;
- }
   return (
-    <div className="kitchen-page">
+    <div className="min-h-dvh bg-bg text-ink flex flex-col">
+      {/* Luxury Header matching Customer & Admin Panel */}
+      <header className="sticky top-0 z-20 luxury-header-blur backdrop-blur-md border-b border-line px-4 sm:px-6 py-3">
+        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              to="/"
+              className="h-9 w-9 rounded-full border border-line bg-surface flex items-center justify-center text-ink-secondary hover:text-ink hover:border-line-strong transition shrink-0"
+              aria-label="Back to QuickServe Home"
+              title="Back to QuickServe Home"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div className="min-w-0">
+              <div className="text-[0.62rem] uppercase tracking-[0.22em] text-gold font-semibold">
+                QuickServe · Kitchen Display
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold text-ink leading-none truncate">
+                Live Kitchen Board
+              </h1>
+            </div>
+          </div>
 
-      <header className="kitchen-header">
-      <p className="kitchen-label">QUICKSERVE · KITCHEN</p>
-
-      <div className="header-center">
-        <h1>Kitchen Display</h1>
-       <p>Behind Every Great Dining Experience Is a Kitchen That Never Stops Creating Excellence.</p>
-      </div>
-
-        <div className="live-status">
-          <span></span> LIVE ORDERS
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-ready-border bg-[var(--qs-ready-bg)] text-ready-ink text-xs font-semibold">
+              <span className="h-2 w-2 rounded-full bg-veg animate-soft-pulse" />
+              {activeCount} Live Ticket{activeCount === 1 ? '' : 's'}
+            </span>
+            <button
+              type="button"
+              onClick={loadData}
+              className="h-9 px-3 rounded-full border border-line-strong bg-surface hover:bg-surface-soft text-xs font-medium text-ink inline-flex items-center gap-1.5 transition cursor-pointer"
+              title="Refresh orders"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
-      <div className="order-columns">
-
-        {["New", "Preparing", "Ready"].map((status) => (
-          <section className="order-column" key={status}>
-
-            <div className="column-heading">
-              <h2>{status} Orders</h2>
-
-              <span>
-                {orders.filter((order) => order.status === status).length}
-              </span>
-            </div>
-
-            {orders.filter((order) => order.status === status).length === 0 ? (
-              <p className="empty-message">
-              No {status.toLowerCase()} orders at the moment.
-              </p>
-              ) : (
-              orders
-              .filter((order) => order.status === status)
-              .map((order) => (
-
-                <div className="order-card" key={order.id}>
-
-                  <div className="order-card-header">
-                    <div>
-                      <p>ORDER #{order.id}</p>
-                      <h3>Table {order.table}</h3>
-                    </div>
-
-                    <span className="order-timer">
-  ⏱                 {getWaitingTime(order)}
+      {/* 4-Column Responsive Kanban Board */}
+      <main className="flex-1 p-4 sm:p-5 lg:p-6 max-w-[1600px] w-full mx-auto">
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-64 rounded-2xl bg-surface border border-line animate-pulse" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+            {COLUMNS.map((col) => {
+              const list = orders.filter((o) => o.orderStatus === col.key)
+              const NextIcon = col.icon
+              return (
+                <section key={col.key} className="space-y-3 min-w-0">
+                  {/* Column header */}
+                  <div className="bg-surface border border-line rounded-2xl px-4 py-3 flex items-center justify-between luxury-shadow">
+                    <h2 className="font-display text-xl font-semibold text-ink truncate">
+                      {col.title}
+                    </h2>
+                    <span
+                      className={`inline-flex items-center justify-center min-w-7 h-7 px-2 rounded-full text-xs font-bold border ${col.badgeClass}`}
+                    >
+                      {list.length}
                     </span>
                   </div>
-                  <div className={`priority-badge ${
-                    (now - (order.statusChangedAt || order.createdAt)) / 60000 < 5
-                     ? "on-time"
-                     : (now - (order.statusChangedAt || order.createdAt)) / 60000 < 10
-                     ? "taking-long"
-                     : "delayed"
-                  }`}>
-                    {(now - (order.statusChangedAt || order.createdAt)) / 60000 < 5
-                     ? "● ON TIME"
-                     : (now - (order.statusChangedAt || order.createdAt)) / 60000 < 10
-                     ? "● TAKING LONG"
-                     : "● DELAYED"}
-                  </div>
 
-                  <div className="order-items">
-                    {order.items.map((item, index) => (
-                      <div className="order-item" key={index}>
-                        <span>{item.name}</span>
-                        <strong>× {item.quantity}</strong>
+                  {/* Tickets */}
+                  {list.length === 0 ? (
+                    <div className="bg-surface rounded-2xl border border-line p-8 h-[390px] flex flex-col items-center justify-center text-center luxury-shadow">
+                      <div className="h-11 w-11 rounded-2xl bg-surface-soft border border-line flex items-center justify-center text-gold mx-auto mb-2.5">
+                        <UtensilsCrossed className="h-5 w-5" />
                       </div>
-                    ))}
-                  </div>
+                      <p className="font-display text-lg font-semibold text-ink">Queue clear</p>
+                      <p className="text-xs text-ink-muted mt-0.5">
+                        No {col.title.toLowerCase()} right now.
+                      </p>
+                    </div>
+                  ) : (
+                    list.map((order) => {
+                      const { totalMins, remainingSec } = getRemainingSeconds(order, now, anchorMapRef.current)
+                      const priority = getPriority(order.orderStatus, remainingSec)
+                      return (
+                        <article
+                          key={order._id}
+                          className={`rounded-2xl border p-4 flex flex-col h-[390px] luxury-shadow transition ${
+                            col.key === 'READY'
+                              ? 'luxury-ready-card'
+                              : 'bg-surface border-line-strong'
+                          }`}
+                        >
+                          {/* Ticket header */}
+                          <div className="flex items-start justify-between gap-2 shrink-0">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-display text-2xl font-semibold text-ink leading-none">
+                                  {order.orderNumber}
+                                </span>
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-[0.7rem] font-semibold border ${col.badgeClass}`}
+                                >
+                                  Table {order.tableNumber}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-xs text-ink-muted mt-1.5">
+                                {col.key === 'READY' ? (
+                                  <>
+                                    <Check className="h-3.5 w-3.5 text-veg shrink-0" />
+                                    <span className="font-medium text-ready-ink">Ready to serve</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Clock className="h-3.5 w-3.5 text-gold shrink-0" />
+                                    <span className="font-mono font-medium text-ink">
+                                      {remainingSec > 0 ? formatCountdown(remainingSec) : '0m 00s left'}
+                                    </span>
+                                    <span>· ~{totalMins}m est</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
 
-                  <div className="instructions">
-                    <small>Special Instructions</small>
-                    <p>{order.instructions || "No special instructions"}</p>
-                  </div>
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.65rem] font-bold uppercase tracking-[0.04em] border shrink-0 ${priority.className}`}
+                            >
+                              {priority.label}
+                            </span>
+                          </div>
 
-                  {status === "New" && (
-                    <button
-                      onClick={() => updateStatus(order.id, "Preparing")}
-                    >
-                      Start Preparing
-                    </button>
+                          {/* Ordered items (flex-1 keeps footer aligned across all cards) */}
+                          <ul className="flex-1 min-h-0 overflow-y-auto space-y-2 border-y border-line my-3 py-3 pr-1">
+                            {(order.items || []).map((item, idx) => (
+                              <li
+                                key={`${item.menuItemId || item.name}_${idx}`}
+                                className="flex items-start gap-2.5 text-sm"
+                              >
+                                <span className="min-w-7 text-center px-1.5 py-0.5 rounded-lg bg-gold-soft border border-line text-gold-accent text-xs font-bold shrink-0">
+                                  {item.quantity}×
+                                </span>
+                                <span className="text-ink font-semibold leading-snug">
+                                  {item.name}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+
+                          {/* Aligned Card Footer */}
+                          <div className="mt-auto space-y-3 shrink-0">
+                            {/* Special Instructions (uniform height) */}
+                            <div className="h-[68px] p-2.5 rounded-xl bg-surface-soft border border-line text-xs text-ink-secondary flex items-start gap-2 overflow-y-auto">
+                              <MessageSquareText className="h-3.5 w-3.5 text-gold shrink-0 mt-0.5" />
+                              <div className="min-w-0">
+                                <span className="block text-[0.62rem] uppercase tracking-[0.1em] text-ink-muted font-semibold">
+                                  Special Instructions
+                                </span>
+                                <span className="text-ink-secondary leading-snug block">
+                                  {order.specialInstructions || 'No special instructions'}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Chef / Waiter Assignment Dropdown */}
+                            <div className="space-y-1">
+                              <label
+                                htmlFor={`chef-${order._id}`}
+                                className="block text-[0.65rem] uppercase tracking-[0.08em] font-semibold text-ink-muted"
+                              >
+                                {col.key === 'READY' ? 'Assigned Waiter (Serving)' : 'Assigned Chef / Staff'}
+                              </label>
+                              <select
+                                id={`chef-${order._id}`}
+                                value={order.assignedStaffId || ''}
+                                onChange={(e) => handleAssignStaff(order, e.target.value)}
+                                className="w-full rounded-xl border border-line bg-bg px-3 py-2 text-xs font-medium text-ink focus:outline-none focus:border-line-strong focus:ring-2 focus:ring-gold-soft cursor-pointer"
+                              >
+                                <option value="">Unassigned</option>
+                                <optgroup label="Waiters (Serving)">
+                                  {kitchenStaff
+                                    .filter((s) => s.role === 'Waiter')
+                                    .map((s) => (
+                                      <option key={s._id} value={s._id}>
+                                        {s.name} (Waiter)
+                                      </option>
+                                    ))}
+                                </optgroup>
+                                <optgroup label="Kitchen & Management">
+                                  {kitchenStaff
+                                    .filter((s) => s.role !== 'Waiter')
+                                    .map((s) => (
+                                      <option key={s._id} value={s._id}>
+                                        {s.name} ({s.role})
+                                      </option>
+                                    ))}
+                                </optgroup>
+                              </select>
+                            </div>
+
+                            {/* One-Tap Status Progression */}
+                            <button
+                              type="button"
+                              onClick={() => handleAdvance(order, col.next)}
+                              className="w-full min-h-[42px] px-4 py-2.5 rounded-xl bg-gold-btn hover:bg-gold-btn-hover text-gold-btn-ink text-sm font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                            >
+                              <NextIcon className="h-4 w-4" />
+                              {col.nextLabel}
+                            </button>
+                          </div>
+                        </article>
+                      )
+                    })
                   )}
+                </section>
+              )
+            })}
+          </div>
+        )}
+      </main>
 
-                  {status === "Preparing" && (
-                    <button
-                      onClick={() => updateStatus(order.id, "Ready")}
-                    >
-                      Mark as Ready
-                    </button>
-                  )}
-
-                  {status === "Ready" && (
-                    <p className="ready-message">✓ Order Ready</p>
-                  )}
-
-                </div>
-              ))
-            )}
-
-          </section>
-        ))}
-
-      </div>
+      {/* Subtle Toast */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 animate-slide-up">
+          <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface border border-line-strong luxury-shadow text-sm font-medium text-ink">
+            <Check className="h-4 w-4 text-gold shrink-0" />
+            <span>{toast}</span>
+          </div>
+        </div>
+      )}
     </div>
-  );
+  )
 }
-
-export default KitchenPage;

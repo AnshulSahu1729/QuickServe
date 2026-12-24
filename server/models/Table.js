@@ -26,9 +26,19 @@ const tableSchema = new mongoose.Schema(
       min: 1,
       default: 4,
     },
+    floor: {
+      type: String,
+      trim: true,
+      default: 'Ground Floor',
+    },
+    section: {
+      type: String,
+      trim: true,
+      default: 'Main Dining',
+    },
     status: {
       type: String,
-      enum: ['available', 'occupied'],
+      enum: ['available', 'occupied', 'reserved', 'cleaning'],
       default: 'available',
     },
   },

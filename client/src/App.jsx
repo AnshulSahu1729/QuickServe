@@ -6,6 +6,18 @@ import MenuPage from './pages/customer/MenuPage.jsx'
 import CartPage from './pages/customer/CartPage.jsx'
 import OrderTrackingPage from './pages/customer/OrderTrackingPage.jsx'
 import BillPage from './pages/customer/BillPage.jsx'
+import KitchenPage from './pages/kitchen/KitchenPage.jsx'
+import AdminDashboardPage from './pages/admin/DashboardPage.jsx'
+import AdminOrdersPage from './pages/admin/OrdersPage.jsx'
+import AdminMenuPage from './pages/admin/MenuPage.jsx'
+import AdminInventoryPage from './pages/admin/InventoryPage.jsx'
+import AdminTablesPage from './pages/admin/TablesPage.jsx'
+import AdminHallsPage from './pages/admin/HallsPage.jsx'
+import AdminQrCodesPage from './pages/admin/QrCodesPage.jsx'
+import AdminStaffPage from './pages/admin/StaffPage.jsx'
+import AdminReportsPage from './pages/admin/ReportsPage.jsx'
+import AdminNotificationsPage from './pages/admin/NotificationsPage.jsx'
+import AdminSettingsPage from './pages/admin/SettingsPage.jsx'
 
 function PlaceholderPage({ title, route, owner }) {
   return (
@@ -64,20 +76,24 @@ function Home() {
           </Link>
           <Link
             to="/kitchen"
-            className="block rounded-2xl border border-line bg-surface-soft p-4 hover:border-line-strong transition"
+            className="block rounded-2xl border border-line-strong bg-surface-alt p-4 hover:border-gold transition"
           >
-            <div className="font-semibold text-ink">Kitchen Display (KDS)</div>
-            <div className="text-xs text-ink-muted mt-0.5">
-              /kitchen · Teammate 2 placeholder
+            <div className="font-display text-xl font-semibold text-gold-accent">
+              Kitchen Display (KDS)
+            </div>
+            <div className="text-xs text-ink-secondary mt-0.5">
+              /kitchen · Live Orders Board
             </div>
           </Link>
           <Link
             to="/admin/dashboard"
-            className="block rounded-2xl border border-line bg-surface-soft p-4 hover:border-line-strong transition"
+            className="block rounded-2xl border border-line-strong bg-surface-alt p-4 hover:border-gold transition"
           >
-            <div className="font-semibold text-ink">Owner / Admin Panel</div>
-            <div className="text-xs text-ink-muted mt-0.5">
-              /admin/dashboard · Teammate 3 placeholder
+            <div className="font-display text-xl font-semibold text-gold-accent">
+              Owner / Admin Panel
+            </div>
+            <div className="text-xs text-ink-secondary mt-0.5">
+              /admin/dashboard · Desktop &amp; Responsive
             </div>
           </Link>
         </div>
@@ -101,59 +117,21 @@ export default function App() {
             <Route path="/bill/:id" element={<BillPage />} />
 
             {/* Teammate 2: Kitchen Display System (pages/kitchen/) */}
-            <Route
-              path="/kitchen"
-              element={
-                <PlaceholderPage
-                  title="Kitchen Display (KDS)"
-                  route="/kitchen"
-                  owner="Teammate 2 · Kitchen KDS"
-                />
-              }
-            />
+            <Route path="/kitchen" element={<KitchenPage />} />
 
             {/* Teammate 3: Owner / Admin Panel (pages/admin/) */}
             <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-            <Route
-              path="/admin/dashboard"
-              element={
-                <PlaceholderPage
-                  title="Overview Dashboard"
-                  route="/admin/dashboard"
-                  owner="Teammate 3 · Owner Panel"
-                />
-              }
-            />
-            <Route
-              path="/admin/menu"
-              element={
-                <PlaceholderPage
-                  title="Menu & Stock Control"
-                  route="/admin/menu"
-                  owner="Teammate 3 · Owner Panel"
-                />
-              }
-            />
-            <Route
-              path="/admin/tables"
-              element={
-                <PlaceholderPage
-                  title="Table & QR Manager"
-                  route="/admin/tables"
-                  owner="Teammate 3 · Owner Panel"
-                />
-              }
-            />
-            <Route
-              path="/admin/staff"
-              element={
-                <PlaceholderPage
-                  title="Staff & Alerts Panel"
-                  route="/admin/staff"
-                  owner="Teammate 3 · Owner Panel"
-                />
-              }
-            />
+            <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+            <Route path="/admin/orders" element={<AdminOrdersPage />} />
+            <Route path="/admin/menu" element={<AdminMenuPage />} />
+            <Route path="/admin/inventory" element={<AdminInventoryPage />} />
+            <Route path="/admin/tables" element={<AdminTablesPage />} />
+            <Route path="/admin/halls" element={<AdminHallsPage />} />
+            <Route path="/admin/qr-codes" element={<AdminQrCodesPage />} />
+            <Route path="/admin/staff" element={<AdminStaffPage />} />
+            <Route path="/admin/reports" element={<AdminReportsPage />} />
+            <Route path="/admin/notifications" element={<AdminNotificationsPage />} />
+            <Route path="/admin/settings" element={<AdminSettingsPage />} />
           </Routes>
         </BrowserRouter>
       </CartProvider>
