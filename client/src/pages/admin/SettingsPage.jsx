@@ -9,7 +9,7 @@ import {
   Toast,
   ToggleSwitch,
 } from './components/AdminUI.jsx'
-import { getSettings, updateSettings } from '../../services/api.js'
+import { changeStaffPassword, getSettings, updateSettings } from '../../services/api.js'
 
 const TABS = [
   { key: 'hotel', label: 'Hotel & Restaurant', icon: Building2 },
@@ -57,8 +57,12 @@ export default function SettingsPage() {
     showToast('Settings saved successfully')
   }
 
-  function handlePasswordChange(e) {
+  async function handlePasswordChange(e) {
     e.preventDefault()
+    if (!passwords.current) {
+      setPwMessage('Please enter your current password.')
+      return
+    }
     if (!passwords.next || passwords.next.length < 6) {
       setPwMessage('New password must be at least 6 characters.')
       return
@@ -67,9 +71,17 @@ export default function SettingsPage() {
       setPwMessage('Passwords do not match.')
       return
     }
-    setPasswords({ current: '', next: '', confirm: '' })
-    setPwMessage('')
-    showToast('Admin password updated (demo mode)')
+    try {
+      await changeStaffPassword({
+        currentPassword: passwords.current,
+        newPassword: passwords.next,
+      })
+      setPasswords({ current: '', next: '', confirm: '' })
+      setPwMessage('')
+      showToast('Password updated successfully')
+    } catch (err) {
+      setPwMessage(err.message || 'Failed to update password.')
+    }
   }
 
   if (!form) {

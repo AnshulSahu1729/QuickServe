@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart3,
   Bell,
   ClipboardList,
   ExternalLink,
   LayoutDashboard,
+  LogOut,
   Menu,
   Package,
   PartyPopper,
@@ -16,8 +17,10 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react'
+import { useAuth } from '../../../context/AuthContext.jsx'
 import ThemeToggle from '../../customer/components/ThemeToggle.jsx'
 import { getNotifications, getSettings } from '../../../services/api.js'
+import { ensureSocketConnected } from '../../../services/socket.js'
 
 const NAV_ITEMS = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -38,7 +41,11 @@ export default function AdminLayout({ children, title, subtitle }) {
   const [unreadCount, setUnreadCount] = useState(0)
   const [hotelName, setHotelName] = useState('QuickServe')
   const [adminName, setAdminName] = useState('Admin')
+  const { user, logout } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
+  const displayName = user?.name || adminName
+  const displayRole = user?.role === 'MANAGER' ? 'Manager' : 'Owner / Admin'
 
   useEffect(() => {
     setSidebarOpen(false)
@@ -72,9 +79,26 @@ export default function AdminLayout({ children, title, subtitle }) {
     loadMeta()
     const onRefresh = () => loadMeta()
     window.addEventListener('quickserve-admin-updated', onRefresh)
+
+    // Live Socket.IO: join admin room for real-time order & notification refreshes
+    const s = ensureSocketConnected()
+    const join = () => s.emit('join-admin')
+    const notify = () => window.dispatchEvent(new Event('quickserve-admin-updated'))
+    join()
+    s.on('connect', join)
+    s.on('new-order', notify)
+    s.on('order-status-updated', notify)
+    s.on('admin-notification', notify)
+    s.on('waiter-request', notify)
+
     return () => {
       active = false
       window.removeEventListener('quickserve-admin-updated', onRefresh)
+      s.off('connect', join)
+      s.off('new-order', notify)
+      s.off('order-status-updated', notify)
+      s.off('admin-notification', notify)
+      s.off('waiter-request', notify)
     }
   }, [location.pathname])
 
@@ -153,13 +177,24 @@ export default function AdminLayout({ children, title, subtitle }) {
           </Link>
           <div className="px-3 py-2 rounded-xl bg-surface-soft border border-line flex items-center gap-2.5">
             <div className="h-8 w-8 rounded-full bg-gold-soft border border-line-strong flex items-center justify-center text-xs font-semibold text-gold-accent shrink-0">
-              {adminName.slice(0, 2).toUpperCase()}
+              {displayName.slice(0, 2).toUpperCase()}
             </div>
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-ink truncate">{adminName}</div>
-              <div className="text-[0.68rem] text-ink-muted truncate">Owner / Admin</div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-ink truncate">{displayName}</div>
+              <div className="text-[0.68rem] text-ink-muted truncate">{displayRole}</div>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={async () => {
+              await logout()
+              navigate('/login', { replace: true })
+            }}
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium text-ink-secondary hover:text-nonveg hover:bg-surface-soft transition cursor-pointer"
+          >
+            <span>Sign Out</span>
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
       </aside>
 

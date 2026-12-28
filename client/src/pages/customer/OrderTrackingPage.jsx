@@ -7,6 +7,7 @@ import {
   Clock,
   CreditCard,
   Flame,
+  MessageSquareText,
   Plus,
   Receipt,
   Sparkles,
@@ -17,6 +18,7 @@ import {
   getOrderById,
   updateOrderStatus,
 } from '../../services/api.js'
+import { ensureSocketConnected } from '../../services/socket.js'
 import { useCart } from '../../context/CartContext.jsx'
 import CustomerShell from './components/CustomerShell.jsx'
 import LuxuryDialog from './components/LuxuryDialog.jsx'
@@ -105,11 +107,33 @@ export default function OrderTrackingPage() {
 
   useEffect(() => {
     fetchAllOrders(true)
-    // Poll every 4s so changes in orders -> orderStatus update across all order tabs
-    // (Phase 3: Socket.IO 'order-status-updated' pushes these live instantly)
-    const interval = setInterval(() => fetchAllOrders(false), 4000)
+    // Fallback poll every 15s (Socket.IO pushes updates instantaneously)
+    const interval = setInterval(() => fetchAllOrders(false), 15000)
     return () => clearInterval(interval)
   }, [fetchAllOrders])
+
+  // Live Socket.IO: join table room & update order status instantaneously without refresh
+  useEffect(() => {
+    const tableId = sessionOrders[0]?.tableId || table?._id
+    if (!tableId) return
+    const s = ensureSocketConnected()
+    const join = () => s.emit('join-table', tableId)
+    const onStatusUpdated = (updated) => {
+      if (!updated?._id) return
+      setSessionOrders((prev) =>
+        prev.some((o) => o._id === updated._id)
+          ? prev.map((o) => (o._id === updated._id ? updated : o))
+          : prev,
+      )
+    }
+    join()
+    s.on('connect', join)
+    s.on('order-status-updated', onStatusUpdated)
+    return () => {
+      s.off('connect', join)
+      s.off('order-status-updated', onStatusUpdated)
+    }
+  }, [sessionOrders[0]?.tableId, table?._id])
 
   const order = useMemo(
     () => sessionOrders.find((o) => o._id === id) || null,
@@ -157,11 +181,25 @@ export default function OrderTrackingPage() {
   }
 
   const menuLink = table?.qrToken ? `/table/${table.qrToken}` : '/table/tbl_8f7a92'
-  const activeStepIndex = Math.max(
-    0,
-    ORDER_STEPS.findIndex((s) => s.key === order?.orderStatus),
-  )
-  const activeStep = ORDER_STEPS[activeStepIndex] || ORDER_STEPS[0]
+  const activeStepIndex = useMemo(() => {
+    if (order?.orderStatus === 'ACCEPTED') return 0
+    if (order?.orderStatus === 'COMPLETED') return ORDER_STEPS.length - 1
+    return Math.max(
+      0,
+      ORDER_STEPS.findIndex((s) => s.key === order?.orderStatus),
+    )
+  }, [order?.orderStatus])
+  const baseStep = ORDER_STEPS[activeStepIndex] || ORDER_STEPS[0]
+  const activeStep =
+    order?.orderStatus === 'ACCEPTED'
+      ? {
+          ...baseStep,
+          label: 'Order Accepted',
+          shortLabel: 'Accepted',
+          headline: 'Kitchen accepted your order',
+          description: 'Our chefs have acknowledged your ticket and will begin preparing shortly.',
+        }
+      : baseStep
   const complete = order ? isOrderComplete(order.orderStatus) : false
   const ActiveIcon = order ? STATUS_ICONS[order.orderStatus] || ChefHat : ChefHat
   const hasMultipleOrders = sessionOrders.length > 1
@@ -461,6 +499,23 @@ export default function OrderTrackingPage() {
                     </li>
                   ))}
                 </ul>
+
+                {order.specialInstructions ? (
+                  <div className="rounded-xl border border-line bg-surface-soft px-3.5 py-2.5 flex items-start gap-2.5 text-xs">
+                    <MessageSquareText
+                      className="h-4 w-4 text-gold shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-[0.62rem] uppercase tracking-[0.16em] text-gold font-semibold">
+                        Special Instructions
+                      </p>
+                      <p className="text-ink-secondary mt-0.5 leading-snug break-words">
+                        {order.specialInstructions}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
 
                 <div className="border-t border-line pt-3 flex items-baseline justify-between">
                   <span className="text-xs uppercase tracking-[0.16em] text-ink-secondary font-medium">

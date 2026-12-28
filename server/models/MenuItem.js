@@ -37,6 +37,11 @@ const menuItemSchema = new mongoose.Schema(
       default: 15,
       min: 0,
     },
+    dietaryType: {
+      type: String,
+      enum: ['', 'veg', 'non-veg'],
+      default: '',
+    },
   },
   {
     timestamps: true,

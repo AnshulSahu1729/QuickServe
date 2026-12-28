@@ -29,6 +29,9 @@ const NON_VEG_KEYWORDS = [
 ]
 
 export function getDietaryType(item) {
+  if (item?.dietaryType === 'veg' || item?.dietaryType === 'non-veg') {
+    return item.dietaryType
+  }
   const category = (item?.category || '').toLowerCase()
   const name = (item?.name || '').toLowerCase()
   const description = (item?.description || '').toLowerCase()
@@ -92,7 +95,7 @@ export const ORDER_STEPS = [
 ]
 
 export function isOrderComplete(orderStatus) {
-  return orderStatus === 'READY' || orderStatus === 'SERVED'
+  return orderStatus === 'READY' || orderStatus === 'SERVED' || orderStatus === 'COMPLETED'
 }
 
 // Default restaurant WiFi details for the One-Tap Services modal (MVP)

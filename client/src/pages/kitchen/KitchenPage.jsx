@@ -1,22 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
+  BellRing,
   Check,
   ChefHat,
   Clock,
   Flame,
+  LogOut,
   MessageSquareText,
   RefreshCw,
   UtensilsCrossed,
 } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext.jsx'
 import ThemeToggle from '../customer/components/ThemeToggle.jsx'
 import {
   getOrders,
+  getServiceRequests,
   getStaff,
+  resolveServiceRequest,
   updateOrder,
   updateOrderStatus,
 } from '../../services/api.js'
+import { ensureSocketConnected } from '../../services/socket.js'
 
 const COLUMNS = [
   {
@@ -120,8 +126,11 @@ function getPriority(orderStatus, remainingSec) {
 }
 
 export default function KitchenPage() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
   const [orders, setOrders] = useState([])
   const [kitchenStaff, setKitchenStaff] = useState([])
+  const [serviceAlerts, setServiceAlerts] = useState([])
   const [now, setNow] = useState(Date.now())
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState('')
@@ -134,13 +143,18 @@ export default function KitchenPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [orderList, staffData] = await Promise.all([getOrders(), getStaff()])
+      const [orderList, staffData, alertsList] = await Promise.all([
+        getOrders(),
+        getStaff(),
+        getServiceRequests(),
+      ])
       setOrders(orderList)
+      setServiceAlerts(Array.isArray(alertsList) ? alertsList : [])
       setKitchenStaff(
         (staffData.staff || []).filter(
           (s) =>
             s.isActive &&
-            ['Waiter', 'Kitchen Staff', 'Manager', 'Admin', 'Owner'].includes(s.role),
+            ['Waiter', 'Chef', 'Kitchen Helper', 'Kitchen Staff', 'Manager', 'Admin', 'Owner / Admin', 'Owner'].includes(s.role),
         ),
       )
     } finally {
@@ -151,15 +165,55 @@ export default function KitchenPage() {
   useEffect(() => {
     loadData()
     const timer = setInterval(() => setNow(Date.now()), 1000)
-    const onStorage = () => loadData()
-    window.addEventListener('storage', onStorage)
-    window.addEventListener('quickserve-admin-updated', onStorage)
+
+    // Live Socket.IO: join kitchen room for instant orders, status changes & waiter alerts
+    const s = ensureSocketConnected()
+    const join = () => s.emit('join-kitchen')
+    const onNewOrder = (order) => {
+      if (!order?._id) return
+      setOrders((prev) => (prev.some((o) => o._id === order._id) ? prev : [order, ...prev]))
+      showToast(`New order ${order.orderNumber} from Table ${order.tableNumber}!`)
+    }
+    const onOrderUpdated = (order) => {
+      if (!order?._id) return
+      setOrders((prev) => prev.map((o) => (o._id === order._id ? order : o)))
+    }
+    const onWaiterRequest = (req) => {
+      if (!req?._id) return
+      setServiceAlerts((prev) => (prev.some((r) => r._id === req._id) ? prev : [req, ...prev]))
+      showToast(`Table ${req.tableNumber} ${req.type === 'REQUEST_BILL' ? 'requested the bill' : 'called a waiter'}!`)
+    }
+    const onWaiterResolved = (req) => {
+      if (!req?._id) return
+      setServiceAlerts((prev) => prev.filter((r) => r._id !== req._id))
+    }
+
+    join()
+    s.on('connect', join)
+    s.on('new-order', onNewOrder)
+    s.on('order-status-updated', onOrderUpdated)
+    s.on('waiter-request', onWaiterRequest)
+    s.on('waiter-request-resolved', onWaiterResolved)
+
     return () => {
       clearInterval(timer)
-      window.removeEventListener('storage', onStorage)
-      window.removeEventListener('quickserve-admin-updated', onStorage)
+      s.off('connect', join)
+      s.off('new-order', onNewOrder)
+      s.off('order-status-updated', onOrderUpdated)
+      s.off('waiter-request', onWaiterRequest)
+      s.off('waiter-request-resolved', onWaiterResolved)
     }
-  }, [loadData])
+  }, [loadData, showToast])
+
+  async function handleResolveAlert(alertId) {
+    try {
+      await resolveServiceRequest(alertId)
+      setServiceAlerts((prev) => prev.filter((a) => a._id !== alertId))
+      showToast('Service alert resolved')
+    } catch {
+      showToast('Could not resolve alert')
+    }
+  }
 
   const activeCount = useMemo(
     () =>
@@ -232,10 +286,53 @@ export default function KitchenPage() {
               <RefreshCw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Refresh</span>
             </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await logout()
+                navigate('/login', { replace: true })
+              }}
+              className="h-9 px-3 rounded-full border border-line-strong bg-surface hover:bg-surface-soft hover:text-nonveg text-xs font-medium text-ink-secondary inline-flex items-center gap-1.5 transition cursor-pointer"
+              title={user ? `Sign out (${user.email})` : 'Sign out'}
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
             <ThemeToggle />
           </div>
         </div>
       </header>
+
+      {/* Live Service Alerts Strip (Call Waiter / Request Bill) */}
+      {serviceAlerts.length > 0 && (
+        <div
+          role="region"
+          aria-label="Service alerts"
+          className="border-b border-line-strong bg-gold-soft px-4 sm:px-6 py-2.5"
+        >
+          <div className="max-w-[1600px] mx-auto flex flex-wrap items-center gap-2">
+            {serviceAlerts.map((alert) => (
+              <div
+                key={alert._id}
+                className="inline-flex items-center gap-2.5 rounded-full border border-line-strong bg-surface px-3.5 py-1.5 text-xs font-medium text-ink luxury-shadow"
+              >
+                <BellRing className="h-3.5 w-3.5 text-gold animate-soft-pulse" aria-hidden="true" />
+                <span>
+                  Table <strong>{alert.tableNumber}</strong>{' '}
+                  {alert.type === 'REQUEST_BILL' ? 'requested the bill' : 'requested a waiter'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleResolveAlert(alert._id)}
+                  className="rounded-full bg-gold-btn px-2.5 py-0.5 text-[0.68rem] font-semibold text-gold-btn-ink hover:bg-gold-btn-hover transition cursor-pointer"
+                >
+                  Resolve
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 4-Column Responsive Kanban Board */}
       <main className="flex-1 p-4 sm:p-5 lg:p-6 max-w-[1600px] w-full mx-auto">

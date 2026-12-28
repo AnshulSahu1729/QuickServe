@@ -41,6 +41,14 @@ const tableSchema = new mongoose.Schema(
       enum: ['available', 'occupied', 'reserved', 'cleaning'],
       default: 'available',
     },
+    qrActive: {
+      type: Boolean,
+      default: true,
+    },
+    qrGeneratedAt: {
+      type: Date,
+      default: Date.now,
+    },
   },
   {
     timestamps: true,

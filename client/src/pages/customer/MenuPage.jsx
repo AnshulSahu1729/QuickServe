@@ -20,6 +20,7 @@ import {
   getTableByToken,
   sendServiceRequest,
 } from '../../services/api.js'
+import { ensureSocketConnected } from '../../services/socket.js'
 import { useCart } from '../../context/CartContext.jsx'
 import CustomerShell from './components/CustomerShell.jsx'
 import DietaryMark from './components/DietaryMark.jsx'
@@ -96,6 +97,30 @@ export default function MenuPage() {
       active = false
     }
   }, [token, setActiveTable])
+
+  // Live Socket.IO: join table room & refresh menu immediately on stock/price edits
+  useEffect(() => {
+    const s = ensureSocketConnected()
+    const tableId = table?._id
+    const join = () => {
+      if (tableId) s.emit('join-table', tableId)
+    }
+    const onMenuUpdated = () => {
+      getMenu()
+        .then((menuData) => {
+          setCategories(menuData.categories || [])
+          setMenuItems(menuData.items || [])
+        })
+        .catch(() => {})
+    }
+    join()
+    s.on('connect', join)
+    s.on('menu-updated', onMenuUpdated)
+    return () => {
+      s.off('connect', join)
+      s.off('menu-updated', onMenuUpdated)
+    }
+  }, [table?._id])
 
   // Ensure stale already-paid orders never linger in the customer session ribbon
   useEffect(() => {

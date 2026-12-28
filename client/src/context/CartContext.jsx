@@ -6,6 +6,7 @@ const DEFAULT_SESSION = {
   table: null,
   cart: [], // [{ menuItemId, name, price, category, prepTime, quantity }]
   activeOrderIds: [],
+  specialInstructions: '',
 }
 
 function loadSession() {
@@ -17,6 +18,8 @@ function loadSession() {
       table: parsed.table || null,
       cart: Array.isArray(parsed.cart) ? parsed.cart : [],
       activeOrderIds: Array.isArray(parsed.activeOrderIds) ? parsed.activeOrderIds : [],
+      specialInstructions:
+        typeof parsed.specialInstructions === 'string' ? parsed.specialInstructions : '',
     }
   } catch {
     return DEFAULT_SESSION
@@ -98,8 +101,15 @@ export function CartProvider({ children }) {
     }))
   }, [])
 
+  const setSpecialInstructions = useCallback((text) => {
+    setSession((prev) => ({
+      ...prev,
+      specialInstructions: String(text || '').slice(0, 250),
+    }))
+  }, [])
+
   const clearCart = useCallback(() => {
-    setSession((prev) => ({ ...prev, cart: [] }))
+    setSession((prev) => ({ ...prev, cart: [], specialInstructions: '' }))
   }, [])
 
   const clearSessionOrders = useCallback(() => {
@@ -107,6 +117,7 @@ export function CartProvider({ children }) {
       ...prev,
       cart: [],
       activeOrderIds: [],
+      specialInstructions: '',
     }))
   }, [])
 
@@ -144,12 +155,14 @@ export function CartProvider({ children }) {
       cart: session.cart,
       activeOrderIds: session.activeOrderIds,
       latestOrderId: session.activeOrderIds[0] || null,
+      specialInstructions: session.specialInstructions,
       totalItems,
       subtotal,
       setActiveTable,
       addItem,
       updateQuantity,
       removeItem,
+      setSpecialInstructions,
       clearCart,
       clearSessionOrders,
       registerOrder,
@@ -163,6 +176,7 @@ export function CartProvider({ children }) {
       addItem,
       updateQuantity,
       removeItem,
+      setSpecialInstructions,
       clearCart,
       clearSessionOrders,
       registerOrder,

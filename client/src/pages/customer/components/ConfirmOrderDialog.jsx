@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Loader2, Sparkles } from 'lucide-react'
+import { Loader2, MessageSquareText, Sparkles } from 'lucide-react'
 import LuxuryDialog from './LuxuryDialog.jsx'
 import { formatPrice } from '../utils.js'
 
@@ -10,6 +10,7 @@ export default function ConfirmOrderDialog({
   items,
   totalAmount,
   tableNumber,
+  specialInstructions = '',
   submitting,
 }) {
   const titleId = useId()
@@ -44,6 +45,23 @@ export default function ConfirmOrderDialog({
             </li>
           ))}
         </ul>
+
+        {specialInstructions ? (
+          <div className="rounded-xl border border-line bg-surface-soft px-3.5 py-2.5 flex items-start gap-2.5 text-xs">
+            <MessageSquareText
+              className="h-4 w-4 text-gold shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-[0.62rem] uppercase tracking-[0.16em] text-gold font-semibold">
+                Special Instructions
+              </p>
+              <p className="text-ink-secondary mt-0.5 leading-snug break-words">
+                {specialInstructions}
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         <div className="rounded-xl border border-line-strong bg-surface-soft px-4 py-3 flex items-center justify-between">
           <span className="text-xs uppercase tracking-[0.16em] text-ink-secondary">

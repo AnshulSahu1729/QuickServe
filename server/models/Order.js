@@ -48,6 +48,11 @@ const orderSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    tableNumber: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
     items: {
       type: [orderItemSchema],
       required: true,
@@ -64,7 +69,7 @@ const orderSchema = new mongoose.Schema(
     // Keep kitchen fulfillment status separate from payment status
     orderStatus: {
       type: String,
-      enum: ['RECEIVED', 'PREPARING', 'READY', 'SERVED'],
+      enum: ['RECEIVED', 'ACCEPTED', 'PREPARING', 'READY', 'SERVED', 'COMPLETED', 'CANCELLED'],
       default: 'RECEIVED',
       index: true,
     },
@@ -77,6 +82,26 @@ const orderSchema = new mongoose.Schema(
       type: String,
       enum: ['CASH', 'COUNTER', 'ONLINE'],
       default: 'CASH',
+    },
+    specialInstructions: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 300,
+    },
+    estMinutes: {
+      type: String,
+      default: '15-20',
+      trim: true,
+    },
+    assignedStaffId: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    statusChangedAt: {
+      type: Date,
+      default: Date.now,
     },
   },
   {

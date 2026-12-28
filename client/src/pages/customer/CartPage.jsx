@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
+  MessageSquareText,
   Minus,
   Plus,
   ShoppingBag,
@@ -15,11 +16,22 @@ import ConfirmOrderDialog from './components/ConfirmOrderDialog.jsx'
 import ThemeToggle from './components/ThemeToggle.jsx'
 import { formatPrice } from './utils.js'
 
+const MAX_INSTRUCTIONS_LENGTH = 250
+const INSTRUCTION_SUGGESTIONS = [
+  'Less spicy',
+  'No onions',
+  'Extra chutney',
+  'Serve drinks first',
+  'Less oil',
+]
+
 export default function CartPage() {
   const navigate = useNavigate()
   const {
     table,
     cart,
+    specialInstructions,
+    setSpecialInstructions,
     totalItems,
     subtotal,
     updateQuantity,
@@ -34,6 +46,13 @@ export default function CartPage() {
 
   const menuLink = table?.qrToken ? `/table/${table.qrToken}` : '/table/tbl_8f7a92'
 
+  const handleAddSuggestion = (note) => {
+    const current = (specialInstructions || '').trim()
+    if (current.toLowerCase().includes(note.toLowerCase())) return
+    const next = current ? `${current}; ${note}` : note
+    setSpecialInstructions(next.slice(0, MAX_INSTRUCTIONS_LENGTH))
+  }
+
   const handleConfirmOrder = async () => {
     setSubmitting(true)
     setError('')
@@ -46,6 +65,7 @@ export default function CartPage() {
           quantity: item.quantity,
         })),
         paymentMethod: 'CASH',
+        specialInstructions: specialInstructions.trim(),
       })
       registerOrder(created._id)
       clearCart()
@@ -183,6 +203,59 @@ export default function CartPage() {
                 </article>
               ))}
 
+              {/* Special Instructions for the Kitchen */}
+              <section
+                aria-labelledby="special-instructions-label"
+                className="rounded-2xl border border-line bg-surface p-3.5 sm:p-4 luxury-shadow space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    id="special-instructions-label"
+                    htmlFor="special-instructions"
+                    className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-gold"
+                  >
+                    <MessageSquareText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Special Instructions
+                  </label>
+                  <span className="text-[0.68rem] text-ink-muted tabular-nums">
+                    {specialInstructions.length}/{MAX_INSTRUCTIONS_LENGTH}
+                  </span>
+                </div>
+
+                <textarea
+                  id="special-instructions"
+                  rows={2}
+                  maxLength={MAX_INSTRUCTIONS_LENGTH}
+                  value={specialInstructions}
+                  onChange={(e) => setSpecialInstructions(e.target.value)}
+                  placeholder="Optional note for the chef (e.g., less spicy, no onions, allergy alert)…"
+                  className="w-full resize-none rounded-xl border border-line-strong bg-surface-soft px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 transition"
+                />
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {INSTRUCTION_SUGGESTIONS.map((chip) => {
+                    const added = specialInstructions
+                      .toLowerCase()
+                      .includes(chip.toLowerCase())
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => handleAddSuggestion(chip)}
+                        disabled={added}
+                        className={`min-h-[30px] rounded-full border px-3 py-1 text-[0.7rem] font-medium transition cursor-pointer ${
+                          added
+                            ? 'border-gold bg-gold-soft text-gold-accent opacity-75 cursor-default'
+                            : 'border-line bg-surface-soft text-ink-secondary hover:border-line-strong hover:text-ink'
+                        }`}
+                      >
+                        + {chip}
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+
               {/* Add Something Else button */}
               <Link
                 to={menuLink}
@@ -202,10 +275,6 @@ export default function CartPage() {
                 <div className="flex items-center justify-between text-ink-secondary">
                   <span>Items ({totalItems})</span>
                   <span className="tabular-nums font-medium">{formatPrice(subtotal)}</span>
-                </div>
-                <div className="flex items-center justify-between text-ink-muted text-xs">
-                  <span>Payment</span>
-                  <span>Choose after meal is ready</span>
                 </div>
               </div>
 
@@ -238,6 +307,7 @@ export default function CartPage() {
         items={cart}
         totalAmount={subtotal}
         tableNumber={table?.tableNumber}
+        specialInstructions={specialInstructions.trim()}
         submitting={submitting}
       />
     </CustomerShell>
